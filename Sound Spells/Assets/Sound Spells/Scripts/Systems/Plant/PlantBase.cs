@@ -91,23 +91,25 @@ namespace Sound_Spells.Systems.Plant
         private void UpdateStats()
         {
             var currentWeather = _weatherSystem.CurrentWeather;
+
+            // Apply sun intensity (affected by both time of day and weather)
+            float sunIntensity = _weatherSystem.SunIntensity;
+            _sunlightLevel += Time.deltaTime * _plantData.sunlightToleranceRate * sunIntensity;
+
+            // Apply weather effects on water
             switch (currentWeather)
             {
                 case WeatherType.Sunny:
-                    _sunlightLevel += Time.deltaTime * _plantData.sunlightToleranceRate;
                     _waterLevel -= Time.deltaTime * _sunnyEvaporationRate; // Evaporation
                     break;
                 case WeatherType.Rainy:
                     _waterLevel += Time.deltaTime * _plantData.waterAbsorptionRate * 2f; // Rain absorption
-                    _sunlightLevel -= Time.deltaTime * 0.05f; // Less sunlight
                     break;
                 case WeatherType.Cloudy:
-                    _sunlightLevel += Time.deltaTime * _plantData.sunlightToleranceRate * 0.5f; // Some sunlight
                     _waterLevel -= Time.deltaTime * _cloudyEvaporationRate; // Slight evaporation
                     break;
                 case WeatherType.Stormy:
                     _waterLevel += Time.deltaTime * _plantData.waterAbsorptionRate * 3f; // Heavy rain
-                    _sunlightLevel -= Time.deltaTime * 0.1f; // No sunlight
                     break;
             }
 

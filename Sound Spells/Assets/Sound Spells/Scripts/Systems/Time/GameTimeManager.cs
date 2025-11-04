@@ -60,5 +60,13 @@ namespace SoundSpells.Systems.Time
         {
             return secondsPerDay - _dayTimer;
         }
+
+        /// <summary>
+        /// Gets the current time of day in 24-hour format (0.0 = midnight, 12.0 = noon, 23.99 = almost midnight)
+        /// </summary>
+        public float GetTimeOfDay()
+        {
+            return DayProgress * 24f;
+        }
     }
 }
