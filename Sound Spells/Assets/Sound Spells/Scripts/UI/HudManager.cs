@@ -1,5 +1,7 @@
 using Sound_Spells.Models.Plant;
+using Sound_Spells.Systems.Weather;
 using SoundSpells.Systems.Currency;
+using SoundSpells.Systems.Time;
 using UnityEngine;
 using UnityEngine.UIElements;
 using Sound_Spells.Systems.Speech;
@@ -29,8 +31,11 @@ namespace Sound_Spells.UI
         private VisualElement _sellButton;
         private VisualElement _magicWandButton;
         private Label _moneyValueLabel;
+        private Label _timeValueLabel;
+        private Label _weatherValueLabel;
         private Button _helpButton;
         private bool _currencySubscribed = false;
+        private bool _weatherSubscribed = false;
         private string _phonicHelpWord;
 
         private void Awake()
@@ -90,8 +95,12 @@ namespace Sound_Spells.UI
             }
 
             _moneyValueLabel = root.Q<Label>("MoneyValue");
+            _timeValueLabel = root.Q<Label>("TimeValue");
+            _weatherValueLabel = root.Q<Label>("WeatherValue");
+
             TrySubscribeToCurrency();
-            
+            TrySubscribeToWeather();
+
             HideHelpButton();
         }
 
@@ -101,6 +110,17 @@ namespace Sound_Spells.UI
             {
                 TrySubscribeToCurrency();
             }
+
+            if (!_weatherSubscribed)
+            {
+                TrySubscribeToWeather();
+            }
+        }
+
+        private void Update()
+        {
+            UpdateTimeDisplay();
+            UpdateWeatherDisplayWithTimeOfDay();
         }
 
         private void TrySubscribeToCurrency()
@@ -112,6 +132,21 @@ namespace Sound_Spells.UI
                 CurrencyManager.Instance.OnBalanceChanged += UpdateMoneyDisplay;
                 UpdateMoneyDisplay(CurrencyManager.Instance.CurrentBalance);
                 _currencySubscribed = true;
+            }
+        }
+
+        private void TrySubscribeToWeather()
+        {
+            if (_weatherSubscribed) return;
+
+            WeatherSystem.OnWeatherChanged += UpdateWeatherDisplay;
+            _weatherSubscribed = true;
+
+            // Find and update with current weather
+            var weatherSystem = FindAnyObjectByType<WeatherSystem>();
+            if (weatherSystem != null)
+            {
+                UpdateWeatherDisplay(weatherSystem.CurrentWeather);
             }
         }
 
@@ -140,6 +175,12 @@ namespace Sound_Spells.UI
                 CurrencyManager.Instance.OnBalanceChanged -= UpdateMoneyDisplay;
                 _currencySubscribed = false;
             }
+
+            if (_weatherSubscribed)
+            {
+                WeatherSystem.OnWeatherChanged -= UpdateWeatherDisplay;
+                _weatherSubscribed = false;
+            }
         }
 
         private void OnHelpButtonClicked(ClickEvent evt)
@@ -155,6 +196,76 @@ namespace Sound_Spells.UI
             if (_moneyValueLabel != null)
             {
                 _moneyValueLabel.text = balance.ToString("F0");
+            }
+        }
+
+        private void UpdateTimeDisplay()
+        {
+            if (_timeValueLabel == null) return;
+
+            if (GameTimeManager.Instance != null)
+            {
+                float timeOfDay = GameTimeManager.Instance.GetTimeOfDay();
+                int hours = Mathf.FloorToInt(timeOfDay);
+                int minutes = Mathf.FloorToInt((timeOfDay - hours) * 60f);
+
+                _timeValueLabel.text = $"{hours:D2}:{minutes:D2}";
+            }
+        }
+
+        private void UpdateWeatherDisplay(WeatherType weather)
+        {
+            if (_weatherValueLabel == null) return;
+
+            _weatherValueLabel.text = weather.ToString();
+        }
+
+        private void UpdateWeatherDisplayWithTimeOfDay()
+        {
+            if (_weatherValueLabel == null) return;
+
+            var weatherSystem = FindAnyObjectByType<WeatherSystem>();
+            if (weatherSystem == null) return;
+
+            var currentWeather = weatherSystem.CurrentWeather;
+
+            // If it's sunny weather, check time of day and display appropriate label
+            if (currentWeather == WeatherType.Sunny)
+            {
+                if (GameTimeManager.Instance != null)
+                {
+                    float timeOfDay = GameTimeManager.Instance.GetTimeOfDay();
+
+                    if (timeOfDay >= 21f || timeOfDay < 5f)
+                    {
+                        // Night time
+                        _weatherValueLabel.text = "Night";
+                    }
+                    else if (timeOfDay >= 5f && timeOfDay < 10f)
+                    {
+                        // Dawn
+                        _weatherValueLabel.text = "Dawn";
+                    }
+                    else if (timeOfDay >= 10f && timeOfDay < 16f)
+                    {
+                        // Day time
+                        _weatherValueLabel.text = "Sunny";
+                    }
+                    else // timeOfDay >= 16f && timeOfDay < 21f
+                    {
+                        // Dusk
+                        _weatherValueLabel.text = "Dusk";
+                    }
+                }
+                else
+                {
+                    _weatherValueLabel.text = "Sunny";
+                }
+            }
+            else
+            {
+                // For other weather types, just show the weather name
+                _weatherValueLabel.text = currentWeather.ToString();
             }
         }
 
